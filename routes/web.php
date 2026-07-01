@@ -1,0 +1,103 @@
+<?php
+
+use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
+use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\ForecastController;
+use App\Http\Controllers\Instructor\AssessmentController;
+use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
+use App\Http\Controllers\Instructor\GradebookController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Student\DashboardController as StudentDashboard;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Web Routes
+|--------------------------------------------------------------------------
+*/
+
+// ── Authentication ────────────────────────────────────────────────────────
+Route::middleware('guest')->group(function () {
+    Route::get('/', [LoginController::class, 'showLanding'])->name('landing');
+    Route::get('/login', [LoginController::class, 'showLogin'])->name('login');
+    Route::post('/login', [LoginController::class, 'login'])->name('login.post');
+});
+
+Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
+
+// ── Admin Routes ──────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', [AdminDashboard::class, 'index'])->name('dashboard');
+
+    // User management
+    Route::resource('users', UserController::class);
+    Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+
+    // Subject management
+    Route::resource('subjects', SubjectController::class);
+    Route::post('subjects/{subject}/enroll', [SubjectController::class, 'enrollStudents'])->name('subjects.enroll');
+
+    // Forecasting
+    Route::get('/forecasts', [ForecastController::class, 'adminIndex'])->name('forecasts.index');
+    Route::post('/forecasts/run-batch', [ForecastController::class, 'runBatch'])->name('forecasts.run-batch');
+});
+
+// ── Instructor Routes ─────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:instructor'])->prefix('instructor')->name('instructor.')->group(function () {
+    Route::get('/dashboard', [InstructorDashboard::class, 'index'])->name('dashboard');
+
+    // Gradebook
+    Route::get('/gradebook/{subject}', [GradebookController::class, 'show'])->name('gradebook.show');
+    Route::post('/gradebook/{subject}/grades', [GradebookController::class, 'store'])->name('gradebook.store');
+    Route::put('/gradebook/grade/{grade}', [GradebookController::class, 'update'])->name('gradebook.update');
+    Route::get('/gradebook/{subject}/export', [GradebookController::class, 'export'])->name('gradebook.export');
+    Route::post('/gradebook/{subject}/compute-summaries', [GradebookController::class, 'computeSummaries'])->name('gradebook.compute-summaries');
+    Route::get('/gradebook/{subject}/import/template', [GradebookController::class, 'template'])->name('gradebook.import-template');
+    Route::post('/gradebook/{subject}/import', [GradebookController::class, 'import'])->name('gradebook.import');
+
+    // Assessments
+    Route::resource('subjects.assessments', AssessmentController::class)->shallow();
+
+    // Forecasting
+    Route::get('/forecasts/{subject}', [ForecastController::class, 'instructorIndex'])->name('forecasts.index');
+    Route::post('/forecasts/{subject}/run', [ForecastController::class, 'runForSubject'])->name('forecasts.run');
+
+    // Student profile drill-down
+    Route::get('/students/{student}/profile', [GradebookController::class, 'studentProfile'])->name('students.profile');
+});
+
+// ── Reports (all authenticated roles) ────────────────────────────────────
+Route::middleware('auth')->prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', [ReportController::class, 'index'])->name('index');
+    Route::get('/export/{type}', [ReportController::class, 'export'])->name('export');
+});
+
+// ── Student Routes ────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')->group(function () {
+    Route::get('/dashboard', [StudentDashboard::class, 'index'])->name('dashboard');
+    Route::get('/grades/{subject}', [StudentDashboard::class, 'subjectGrades'])->name('grades.subject');
+    Route::get('/forecast', [StudentDashboard::class, 'forecast'])->name('forecast');
+    Route::get('/profile', [StudentDashboard::class, 'profile'])->name('profile');
+});
+
+// ── Shared: Notifications ─────────────────────────────────────────────────
+Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+});
+
+// ── Role-based redirect after login ──────────────────────────────────────
+Route::get('/dashboard', function () {
+    $user = auth()->user();
+
+    return match ($user->role) {
+        'admin' => redirect()->route('admin.dashboard'),
+        'instructor' => redirect()->route('instructor.dashboard'),
+        'student' => redirect()->route('student.dashboard'),
+        default => redirect()->route('login'),
+    };
+})->middleware('auth')->name('dashboard');
