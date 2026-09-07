@@ -121,11 +121,13 @@
                    placeholder="Search by name, email, or ID…"
                    value="{{ request('search') }}">
         </div>
-        <select name="role" class="form-control" style="width:160px;">
+        <select name="role" class="form-control" style="width:180px;">
             <option value="">All Roles</option>
-            <option value="admin"      {{ request('role') === 'admin'       ? 'selected' : '' }}>Admin</option>
-            <option value="instructor" {{ request('role') === 'instructor'  ? 'selected' : '' }}>Instructor</option>
-            <option value="student"    {{ request('role') === 'student'     ? 'selected' : '' }}>Student</option>
+            <option value="system_admin"     {{ request('role') === 'system_admin'     ? 'selected' : '' }}>System Admin</option>
+            <option value="dean"             {{ request('role') === 'dean'             ? 'selected' : '' }}>Dean</option>
+            <option value="department_head"  {{ request('role') === 'department_head'  ? 'selected' : '' }}>Department Head</option>
+            <option value="instructor"       {{ request('role') === 'instructor'       ? 'selected' : '' }}>Instructor</option>
+            <option value="student"          {{ request('role') === 'student'          ? 'selected' : '' }}>Student</option>
         </select>
         <button type="submit" class="btn btn-primary" style="height:38px;padding:0 18px;">
             <i class="fas fa-search"></i> Search
@@ -160,7 +162,7 @@
                     <th>Email</th>
                     <th>Role</th>
                     <th>ID / Employee #</th>
-                    <th>Department</th>
+                    <th>College / Department</th>
                     <th>Status</th>
                     <th style="text-align:right;">Actions</th>
                 </tr>
@@ -179,14 +181,33 @@
                     </td>
                     <td class="text-muted" style="font-size:13px;">{{ $user->email }}</td>
                     <td>
-                        <span class="badge {{ $user->role === 'admin' ? 'badge-primary' : ($user->role === 'instructor' ? 'badge-info' : 'badge-success') }}">
-                            {{ ucfirst($user->role) }}
+                        @php
+                            $bClass = match($user->role) {
+                                'system_admin', 'admin' => 'badge-primary',
+                                'dean'                  => 'badge-warning',
+                                'department_head'       => 'badge-info',
+                                'instructor'            => 'badge-primary',
+                                default                 => 'badge-success',
+                            };
+                        @endphp
+                        <span class="badge {{ $bClass }}">
+                            {{ $user->role_display_name }}
                         </span>
                     </td>
                     <td class="text-muted text-sm" style="font-family:'JetBrains Mono',monospace;font-size:12px;">
                         {{ $user->student_id ?? $user->employee_id ?? '—' }}
                     </td>
-                    <td class="text-muted text-sm">{{ $user->department?->name ?? '—' }}</td>
+                    <td class="text-muted text-sm">
+                        @if($user->college)
+                            <strong>{{ $user->college->code }}</strong>
+                        @endif
+                        @if($user->department)
+                            {{ $user->college ? '·' : '' }} {{ $user->department->code }}
+                        @endif
+                        @if(!$user->college && !$user->department)
+                            —
+                        @endif
+                    </td>
                     <td>
                         <span class="badge {{ $user->is_active ? 'badge-success' : 'badge-danger' }}">
                             <i class="fas {{ $user->is_active ? 'fa-check-circle' : 'fa-ban' }}" style="font-size:9px;margin-right:4px;"></i>

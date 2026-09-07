@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\College;
 use App\Models\Department;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,7 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::with('department');
+        $query = User::with(['department', 'college']);
 
         if ($request->filled('role')) {
             $query->where('role', $request->role);
@@ -31,14 +32,16 @@ class UserController extends Controller
 
         $users = $query->orderBy('name')->paginate(20)->withQueryString();
         $departments = Department::orderBy('name')->get();
+        $colleges = College::orderBy('name')->get();
 
-        return view('admin.users.index', compact('users', 'departments'));
+        return view('admin.users.index', compact('users', 'departments', 'colleges'));
     }
 
     public function create()
     {
         $departments = Department::orderBy('name')->get();
-        return view('admin.users.create', compact('departments'));
+        $colleges = College::orderBy('name')->get();
+        return view('admin.users.create', compact('departments', 'colleges'));
     }
 
     public function store(Request $request)
@@ -47,7 +50,8 @@ class UserController extends Controller
             'name'          => ['required', 'string', 'max:255'],
             'email'         => ['required', 'email', 'unique:users'],
             'password'      => ['required', 'min:8', 'confirmed'],
-            'role'          => ['required', Rule::in(['admin', 'instructor', 'student'])],
+            'role'          => ['required', Rule::in(['system_admin', 'admin', 'dean', 'department_head', 'instructor', 'student'])],
+            'college_id'    => ['nullable', 'exists:colleges,id'],
             'department_id' => ['nullable', 'exists:departments,id'],
             'student_id'    => ['nullable', 'string', 'max:30', 'unique:users'],
             'employee_id'   => ['nullable', 'string', 'max:30', 'unique:users'],
@@ -67,7 +71,8 @@ class UserController extends Controller
     public function edit(User $user)
     {
         $departments = Department::orderBy('name')->get();
-        return view('admin.users.edit', compact('user', 'departments'));
+        $colleges = College::orderBy('name')->get();
+        return view('admin.users.edit', compact('user', 'departments', 'colleges'));
     }
 
     public function update(Request $request, User $user)
@@ -75,7 +80,8 @@ class UserController extends Controller
         $data = $request->validate([
             'name'          => ['required', 'string', 'max:255'],
             'email'         => ['required', 'email', Rule::unique('users')->ignore($user->id)],
-            'role'          => ['required', Rule::in(['admin', 'instructor', 'student'])],
+            'role'          => ['required', Rule::in(['system_admin', 'admin', 'dean', 'department_head', 'instructor', 'student'])],
+            'college_id'    => ['nullable', 'exists:colleges,id'],
             'department_id' => ['nullable', 'exists:departments,id'],
             'student_id'    => ['nullable', 'string', 'max:30', Rule::unique('users')->ignore($user->id)],
             'employee_id'   => ['nullable', 'string', 'max:30', Rule::unique('users')->ignore($user->id)],

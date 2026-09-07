@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\Instructor\AssessmentController;
+use App\Http\Controllers\Instructor\CategoryController;
 use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
 use App\Http\Controllers\Instructor\GradebookController;
 use App\Http\Controllers\NotificationController;
@@ -29,7 +30,7 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 
 // ── Admin Routes ──────────────────────────────────────────────────────────
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:system_admin,admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboard::class, 'index'])->name('dashboard');
 
     // User management
@@ -43,6 +44,31 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Forecasting
     Route::get('/forecasts', [ForecastController::class, 'adminIndex'])->name('forecasts.index');
     Route::post('/forecasts/run-batch', [ForecastController::class, 'runBatch'])->name('forecasts.run-batch');
+});
+
+// ── Dean Routes ───────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:dean'])->prefix('dean')->name('dean.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Dean\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/faculty', [\App\Http\Controllers\Dean\AcademicController::class, 'faculty'])->name('faculty');
+    Route::get('/subjects', [\App\Http\Controllers\Dean\AcademicController::class, 'subjects'])->name('subjects');
+    Route::get('/students', [\App\Http\Controllers\Dean\AcademicController::class, 'students'])->name('students');
+    Route::get('/forecasts', [ForecastController::class, 'deanIndex'])->name('forecasts.index');
+
+    // Subject Approval Workflow
+    Route::get('/approvals', [\App\Http\Controllers\Dean\AcademicController::class, 'approvals'])->name('approvals');
+    Route::post('/subjects/{subject}/approve', [\App\Http\Controllers\Dean\AcademicController::class, 'approveSubject'])->name('subjects.approve');
+    Route::post('/subjects/{subject}/return', [\App\Http\Controllers\Dean\AcademicController::class, 'returnSubject'])->name('subjects.return');
+    Route::post('/subjects/{subject}/reject', [\App\Http\Controllers\Dean\AcademicController::class, 'rejectSubject'])->name('subjects.reject');
+});
+
+// ── Department Head Routes ────────────────────────────────────────────────
+Route::middleware(['auth', 'role:department_head'])->prefix('dept-head')->name('dept-head.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\DeptHead\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/subjects', [\App\Http\Controllers\DeptHead\SubjectController::class, 'index'])->name('subjects.index');
+    Route::post('/subjects', [\App\Http\Controllers\DeptHead\SubjectController::class, 'store'])->name('subjects.store');
+    Route::put('/subjects/{subject}', [\App\Http\Controllers\DeptHead\SubjectController::class, 'update'])->name('subjects.update');
+    Route::get('/students', [\App\Http\Controllers\DeptHead\DashboardController::class, 'students'])->name('students');
+    Route::get('/forecasts', [ForecastController::class, 'deptHeadIndex'])->name('forecasts.index');
 });
 
 // ── Instructor Routes ─────────────────────────────────────────────────────
@@ -60,6 +86,11 @@ Route::middleware(['auth', 'role:instructor'])->prefix('instructor')->name('inst
 
     // Assessments
     Route::resource('subjects.assessments', AssessmentController::class)->shallow();
+
+    // Assessment Categories (AJAX CRUD)
+    Route::post('/subjects/{subject}/categories', [CategoryController::class, 'store'])->name('subjects.categories.store');
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
     // Forecasting
     Route::get('/forecasts/{subject}', [ForecastController::class, 'instructorIndex'])->name('forecasts.index');
@@ -95,9 +126,11 @@ Route::get('/dashboard', function () {
     $user = auth()->user();
 
     return match ($user->role) {
-        'admin' => redirect()->route('admin.dashboard'),
-        'instructor' => redirect()->route('instructor.dashboard'),
-        'student' => redirect()->route('student.dashboard'),
-        default => redirect()->route('login'),
+        'system_admin', 'admin' => redirect()->route('admin.dashboard'),
+        'dean'                  => redirect()->route('dean.dashboard'),
+        'department_head'       => redirect()->route('dept-head.dashboard'),
+        'instructor'            => redirect()->route('instructor.dashboard'),
+        'student'               => redirect()->route('student.dashboard'),
+        default                 => redirect()->route('login'),
     };
 })->middleware('auth')->name('dashboard');

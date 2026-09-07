@@ -39,8 +39,78 @@ class ForecastController extends Controller
 
         $forecasts = $query->paginate(30)->withQueryString();
         $subjects = Subject::active()->orderBy('code')->get();
+        $mlServiceOnline = $this->forecastService->checkHealth();
 
-        return view('admin.forecasts.index', compact('forecasts', 'subjects'));
+        return view('admin.forecasts.index', compact('forecasts', 'subjects', 'mlServiceOnline'));
+    }
+
+    /** Dean: view at-risk forecasts across all departments in the Dean's college */
+    public function deanIndex(Request $request)
+    {
+        $dean = auth()->user();
+        $college = $dean->college ?? \App\Models\College::first();
+        $departmentIds = $college ? $college->departments()->pluck('id')->toArray() : [];
+
+        $query = Forecast::with(['student.department', 'subject'])
+            ->whereHas('student', fn($q) => $q->whereIn('department_id', $departmentIds))
+            ->latest();
+
+        if ($request->filled('risk_level')) {
+            $threshold = match ($request->risk_level) {
+                'critical' => 0.85,
+                'high'     => 0.70,
+                'moderate' => 0.50,
+                default    => 0,
+            };
+            $query->where('probability', '>=', $threshold);
+        }
+
+        if ($request->filled('department_id')) {
+            $query->whereHas('student', fn($q) => $q->where('department_id', $request->department_id));
+        }
+
+        if ($request->filled('subject_id')) {
+            $query->where('subject_id', $request->subject_id);
+        }
+
+        $forecasts = $query->paginate(30)->withQueryString();
+        $subjects = Subject::whereIn('department_id', $departmentIds)->active()->orderBy('code')->get();
+        $departments = \App\Models\Department::whereIn('id', $departmentIds)->get();
+        $mlServiceOnline = $this->forecastService->checkHealth();
+
+        return view('dean.forecasts', compact('college', 'forecasts', 'subjects', 'departments', 'mlServiceOnline'));
+    }
+
+    /** Department Head: view at-risk forecasts within the Head's department */
+    public function deptHeadIndex(Request $request)
+    {
+        $deptHead = auth()->user();
+        $department = $deptHead->department ?? \App\Models\Department::first();
+        $departmentId = $department?->id;
+
+        $query = Forecast::with(['student', 'subject'])
+            ->whereHas('student', fn($q) => $q->where('department_id', $departmentId))
+            ->latest();
+
+        if ($request->filled('risk_level')) {
+            $threshold = match ($request->risk_level) {
+                'critical' => 0.85,
+                'high'     => 0.70,
+                'moderate' => 0.50,
+                default    => 0,
+            };
+            $query->where('probability', '>=', $threshold);
+        }
+
+        if ($request->filled('subject_id')) {
+            $query->where('subject_id', $request->subject_id);
+        }
+
+        $forecasts = $query->paginate(30)->withQueryString();
+        $subjects = Subject::where('department_id', $departmentId)->active()->orderBy('code')->get();
+        $mlServiceOnline = $this->forecastService->checkHealth();
+
+        return view('dept_head.forecasts', compact('department', 'forecasts', 'subjects', 'mlServiceOnline'));
     }
 
     /** Instructor: view forecasts for a specific subject */
@@ -68,52 +138,111 @@ class ForecastController extends Controller
             $quarterForecasts[$q] = ($forecastsByQuarter[$q] ?? collect())->unique('student_id');
         }
 
-        return view('instructor.forecasts', compact('subject', 'wholeForecasts', 'quarterForecasts'));
+        $mlServiceOnline = $this->forecastService->checkHealth();
+
+        return view('instructor.forecasts', compact('subject', 'wholeForecasts', 'quarterForecasts', 'mlServiceOnline'));
     }
 
     /** Run forecasting for all students in a subject */
     public function runForSubject(Request $request, Subject $subject)
     {
         if ($subject->instructor_id !== Auth::id() && !Auth::user()->isAdmin()) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized access to this subject.'], 403);
+            }
             abort(403);
+        }
+
+        if (!$this->forecastService->checkHealth()) {
+            $msg = 'The Python Machine Learning Forecasting Service is not running. Please start the service (python app.py) on port 8001.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 503);
+            }
+            return redirect()->route('instructor.forecasts.index', $subject)->with('error', $msg);
         }
 
         $quarter = $request->input('quarter');
         $enrollments = Enrollment::where('subject_id', $subject->id)->get();
         $processed   = 0;
 
-        foreach ($enrollments as $enrollment) {
-            $result = $this->forecastService->predict($enrollment->student_id, $subject->id, $quarter);
-            if ($result) {
-                $this->storeAndNotify($enrollment->student_id, $subject, $result, $quarter);
-                $processed++;
+        try {
+            foreach ($enrollments as $enrollment) {
+                $result = $this->forecastService->predict($enrollment->student_id, $subject->id, $quarter);
+                if ($result) {
+                    $this->storeAndNotify($enrollment->student_id, $subject, $result, $quarter);
+                    $processed++;
+                }
             }
+        } catch (\Exception $e) {
+            $errorMsg = 'Forecasting failed: ' . $e->getMessage();
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $errorMsg], 500);
+            }
+            return redirect()->route('instructor.forecasts.index', $subject)->with('error', $errorMsg);
+        }
+
+        $successMsg = "Machine learning forecast generated for {$processed} student(s).";
+        session()->flash('active_quarter', $quarter ?? 'whole');
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success'   => true,
+                'message'   => $successMsg,
+                'processed' => $processed,
+                'quarter'   => $quarter,
+            ]);
         }
 
         return redirect()->route('instructor.forecasts.index', $subject)
-            ->with('success', "Forecast run for {$processed} student(s).")
+            ->with('success', $successMsg)
             ->with('active_quarter', $quarter);
     }
 
     /** Admin: run batch forecasting for all subjects */
     public function runBatch(Request $request)
     {
+        if (!$this->forecastService->checkHealth()) {
+            $msg = 'The Python Machine Learning Forecasting Service is not running. Please start the service (python app.py) on port 8001.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 503);
+            }
+            return redirect()->route('admin.forecasts.index')->with('error', $msg);
+        }
+
         $quarter = $request->input('quarter');
         $subjects = Subject::active()->get();
         $total    = 0;
 
-        foreach ($subjects as $subject) {
-            $enrollments = Enrollment::where('subject_id', $subject->id)->get();
-            foreach ($enrollments as $enrollment) {
-                $result = $this->forecastService->predict($enrollment->student_id, $subject->id, $quarter);
-                if ($result) {
-                    $this->storeAndNotify($enrollment->student_id, $subject, $result, $quarter);
-                    $total++;
+        try {
+            foreach ($subjects as $subject) {
+                $enrollments = Enrollment::where('subject_id', $subject->id)->get();
+                foreach ($enrollments as $enrollment) {
+                    $result = $this->forecastService->predict($enrollment->student_id, $subject->id, $quarter);
+                    if ($result) {
+                        $this->storeAndNotify($enrollment->student_id, $subject, $result, $quarter);
+                        $total++;
+                    }
                 }
             }
+        } catch (\Exception $e) {
+            $errorMsg = 'Batch forecasting failed: ' . $e->getMessage();
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $errorMsg], 500);
+            }
+            return redirect()->route('admin.forecasts.index')->with('error', $errorMsg);
         }
 
-        return redirect()->route('admin.forecasts.index')->with('success', "Batch forecast complete. {$total} predictions generated.");
+        $successMsg = "Batch forecast complete. {$total} predictions generated by the Machine Learning model.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $successMsg,
+                'total'   => $total,
+            ]);
+        }
+
+        return redirect()->route('admin.forecasts.index')->with('success', $successMsg);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────

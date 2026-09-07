@@ -9,11 +9,21 @@ class Department extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'code', 'description', 'is_active'];
+    protected $fillable = ['college_id', 'name', 'code', 'description', 'is_active'];
 
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];
+    }
+
+    public function college()
+    {
+        return $this->belongsTo(College::class);
+    }
+
+    public function departmentHead()
+    {
+        return $this->hasOne(User::class)->where('role', 'department_head')->where('is_active', true);
     }
 
     public function users()

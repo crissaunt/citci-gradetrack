@@ -28,11 +28,12 @@ class DashboardController extends Controller
             ->get();
 
         $activePeriod = AcademicPeriod::where('is_active', true)->first();
+        $mlServiceOnline = app(\App\Services\ForecastService::class)->checkHealth();
 
         // Grade distribution overview
         $gradeDistribution = $this->getGradeDistribution($activePeriod);
 
-        return view('admin.dashboard', compact('stats', 'recentForecasts', 'activePeriod', 'gradeDistribution'));
+        return view('admin.dashboard', compact('stats', 'recentForecasts', 'activePeriod', 'gradeDistribution', 'mlServiceOnline'));
     }
 
     private function getGradeDistribution($activePeriod): array

@@ -85,17 +85,35 @@
             <i class="fas fa-chevron-right" style="font-size:9px;"></i>
             <span>Forecasting</span>
         </div>
-        <h1 style="margin-top:6px;">Forecasting Dashboard</h1>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:6px;">
+            <h1 style="margin:0;">Forecasting Dashboard</h1>
+            @if($mlServiceOnline)
+                <span class="badge" style="background:rgba(22,163,74,0.12);color:#16a34a;border:1px solid rgba(22,163,74,0.3);font-size:12px;padding:4px 10px;">
+                    <i class="fas fa-circle" style="font-size:7px;margin-right:4px;color:#16a34a;"></i> ML Service Online (Port 8001)
+                </span>
+            @else
+                <span class="badge" style="background:rgba(220,38,38,0.12);color:#dc2626;border:1px solid rgba(220,38,38,0.3);font-size:12px;padding:4px 10px;">
+                    <i class="fas fa-circle" style="font-size:7px;margin-right:4px;color:#dc2626;"></i> Service Offline
+                </span>
+            @endif
+        </div>
         <p style="color:var(--text-muted);font-size:13.5px;margin-top:3px;">Machine-learning predictions and at-risk student classification</p>
     </div>
-    <form action="{{ route('admin.forecasts.run-batch') }}" method="POST" style="display:inline;">
-        @csrf
-        <button type="submit" class="btn btn-primary"
-                onclick="return confirm('Run batch forecasting for all subjects? This may take a moment.')">
-            <i class="fas fa-brain"></i> Run Batch Forecast
-        </button>
-    </form>
+    <div>
+        @if($mlServiceOnline)
+            <button type="button" class="btn btn-primary"
+                    onclick="runForecastWithModal('{{ route('admin.forecasts.run-batch') }}', {})">
+                <i class="fas fa-brain"></i> Run Batch Forecast
+            </button>
+        @else
+            <button type="button" class="btn btn-primary" disabled style="opacity:0.6;cursor:not-allowed;" title="Flask Machine Learning service is offline on port 8001">
+                <i class="fas fa-ban"></i> Service Offline
+            </button>
+        @endif
+    </div>
 </div>
+
+
 
 {{-- ── Risk Summary Cards ────────────────────────────────────── --}}
 <div class="risk-summary-bar">

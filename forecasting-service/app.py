@@ -23,6 +23,14 @@ def load_model():
 # Load the model on startup
 load_model()
 
+@app.route('/health', methods=['GET'])
+def health():
+    return jsonify({
+        "status": "healthy",
+        "model_loaded": model is not None,
+        "model_version": "logistic-regression-1.0"
+    })
+
 @app.route('/predict', methods=['POST'])
 def predict():
     global model

@@ -65,24 +65,35 @@
                 </div>
             </div>
 
-            {{-- Role + Department --}}
-            <div class="form-row form-row-2">
+            {{-- Role + College + Department --}}
+            <div class="form-row form-row-3">
                 <div class="form-group">
                     <label class="form-label" for="role">Role <span style="color:var(--danger);">*</span></label>
                     <select id="role" name="role" class="form-control" required onchange="toggleRoleFields(this.value)">
                         <option value="">Select role…</option>
-                        <option value="admin"      {{ old('role') === 'admin'      ? 'selected' : '' }}>Administrator</option>
-                        <option value="instructor" {{ old('role') === 'instructor' ? 'selected' : '' }}>Instructor</option>
-                        <option value="student"    {{ old('role') === 'student'    ? 'selected' : '' }}>Student</option>
+                        <option value="system_admin"     {{ old('role') === 'system_admin'     ? 'selected' : '' }}>System Administrator</option>
+                        <option value="dean"             {{ old('role') === 'dean'             ? 'selected' : '' }}>Dean (College Head)</option>
+                        <option value="department_head"  {{ old('role') === 'department_head'  ? 'selected' : '' }}>Department Head / Chair</option>
+                        <option value="instructor"       {{ old('role') === 'instructor'       ? 'selected' : '' }}>Instructor</option>
+                        <option value="student"          {{ old('role') === 'student'          ? 'selected' : '' }}>Student</option>
                     </select>
                     @error('role')<div class="form-error"><i class="fas fa-exclamation-circle"></i> {{ $message }}</div>@enderror
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="department_id">Department</label>
+                    <label class="form-label" for="college_id">College Unit</label>
+                    <select id="college_id" name="college_id" class="form-control">
+                        <option value="">Select College…</option>
+                        @foreach($colleges as $col)
+                        <option value="{{ $col->id }}" {{ old('college_id') == $col->id ? 'selected' : '' }}>{{ $col->code }} — {{ $col->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="department_id">Department / Program</label>
                     <select id="department_id" name="department_id" class="form-control">
-                        <option value="">No Department</option>
+                        <option value="">Select Department…</option>
                         @foreach($departments as $dept)
-                        <option value="{{ $dept->id }}" {{ old('department_id') == $dept->id ? 'selected' : '' }}>{{ $dept->name }}</option>
+                        <option value="{{ $dept->id }}" {{ old('department_id') == $dept->id ? 'selected' : '' }}>{{ $dept->code }} — {{ $dept->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -108,8 +119,8 @@
                 </div>
             </div>
 
-            {{-- Instructor-specific fields --}}
-            <div id="instructor-fields" class="form-row form-row-2" style="{{ old('role') !== 'instructor' ? 'display:none;' : '' }}">
+            {{-- Employee / Faculty-specific fields --}}
+            <div id="instructor-fields" class="form-row form-row-2" style="{{ in_array(old('role'), ['dean', 'department_head', 'instructor']) ? '' : 'display:none;' }}">
                 <div class="form-group">
                     <label class="form-label" for="employee_id">Employee ID</label>
                     <input id="employee_id" name="employee_id" type="text" class="form-control"
@@ -140,8 +151,8 @@
 @push('scripts')
 <script>
 function toggleRoleFields(role) {
-    document.getElementById('student-fields').style.display    = (role === 'student')    ? 'grid' : 'none';
-    document.getElementById('instructor-fields').style.display = (role === 'instructor') ? 'grid' : 'none';
+    document.getElementById('student-fields').style.display    = (role === 'student') ? 'grid' : 'none';
+    document.getElementById('instructor-fields').style.display = (role === 'instructor' || role === 'dean' || role === 'department_head') ? 'grid' : 'none';
 }
 </script>
 @endpush

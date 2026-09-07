@@ -22,8 +22,21 @@ class ForecastService
     }
 
     /**
-     * Run a prediction for a single student in a single subject.
-     * Falls back to rule-based calculation if the ML service is unavailable.
+     * Check if the Python forecasting ML service is reachable and running.
+     */
+    public function checkHealth(): bool
+    {
+        try {
+            $response = Http::timeout(3)->get("{$this->baseUrl}/health");
+            return $response->successful();
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Run a prediction for a single student in a single subject using the Python ML service.
+     * Throws an exception or returns null if the ML service is unavailable.
      */
     public function predict(int $studentId, int $subjectId, ?int $quarter = null): ?array
     {
@@ -43,18 +56,18 @@ class ForecastService
                 return $response->json();
             }
 
-            Log::warning('Forecast service returned non-2xx response', [
+            Log::error('Forecast service returned non-2xx response', [
                 'status' => $response->status(),
                 'body'   => $response->body(),
             ]);
+
+            throw new \RuntimeException("Forecasting service responded with HTTP error {$response->status()}.");
         } catch (\Exception $e) {
-            Log::error('Forecast service unavailable, using rule-based fallback.', [
+            Log::error('Python forecasting service unavailable.', [
                 'error' => $e->getMessage(),
             ]);
+            throw $e;
         }
-
-        // ── Rule-based fallback ────────────────────────────────────────────
-        return $this->ruleBasedFallback($features, $studentId);
     }
 
     /**
@@ -129,49 +142,5 @@ class ForecastService
         }
 
         return $features;
-    }
-
-    /**
-     * Simple rule-based risk classification when ML service is unavailable.
-     */
-    private function ruleBasedFallback(array $features, int $studentId): array
-    {
-        $scores = array_filter([
-            $features['quiz_avg'],
-            $features['performance_task_score'],
-            $features['exam_score'],
-        ], fn ($v) => $v > 0);
-
-        $avg = count($scores) > 0 ? array_sum($scores) / count($scores) : 0;
-
-        // Logistic-like probability: lower average = higher risk
-        // Normalize: 75% average = threshold, below = at risk
-        $probability = max(0, min(1, (75 - $avg) / 75));
-
-        $atRisk    = $probability >= $this->riskThreshold;
-        $riskLevel = match (true) {
-            $probability >= 0.85 => 'Critical',
-            $probability >= 0.70 => 'High',
-            $probability >= 0.50 => 'Moderate',
-            default              => 'Low',
-        };
-
-        return [
-            'student_id'          => $studentId,
-            'at_risk'             => $atRisk,
-            'probability'         => round($probability, 4),
-            'risk_level'          => $riskLevel,
-            'contributing_factors' => [
-                'quiz_avg'               => $features['quiz_avg'],
-                'performance_task_score' => $features['performance_task_score'],
-                'exam_score'             => $features['exam_score'],
-                'historical_grade_trend' => $features['historical_grade_trend'],
-            ],
-            'input_features'      => $features,
-            'recommendation'      => $atRisk
-                ? 'Schedule remediation sessions and notify parents. Focus on improving exam and quiz performance.'
-                : 'Student is performing satisfactorily. Continue monitoring.',
-            'model_version'       => 'rule-based-1.0',
-        ];
     }
 }

@@ -69,7 +69,18 @@
 
 <div class="page-header">
     <div class="page-header-left">
-        <h1>Forecast Results</h1>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
+            <h1 style="margin:0;">Forecast Results</h1>
+            @if($mlServiceOnline)
+                <span class="badge" style="background:rgba(22,163,74,0.12);color:#16a34a;border:1px solid rgba(22,163,74,0.3);font-size:12px;padding:4px 10px;">
+                    <i class="fas fa-circle" style="font-size:7px;margin-right:4px;color:#16a34a;"></i> ML Service Online (Port 8001)
+                </span>
+            @else
+                <span class="badge" style="background:rgba(220,38,38,0.12);color:#dc2626;border:1px solid rgba(220,38,38,0.3);font-size:12px;padding:4px 10px;">
+                    <i class="fas fa-circle" style="font-size:7px;margin-right:4px;color:#dc2626;"></i> Service Offline
+                </span>
+            @endif
+        </div>
         <p>AI-powered at-risk classification for {{ $subject->name }}</p>
     </div>
     <a href="{{ route('instructor.gradebook.show', $subject) }}" class="btn btn-outline">
@@ -77,11 +88,7 @@
     </a>
 </div>
 
-@if(session('success'))
-<div class="alert alert-success" style="margin-bottom:16px;padding:12px 18px;background:rgba(82,196,26,.12);border:1px solid rgba(82,196,26,.3);border-radius:8px;color:#52c41a;font-weight:600;">
-    <i class="fas fa-check-circle"></i> {{ session('success') }}
-</div>
-@endif
+
 
 {{-- Tab Navigation --}}
 <div class="forecast-tabs" id="forecastTabs">
@@ -101,13 +108,17 @@
         <p><i class="fas fa-brain" style="margin-right:6px;color:var(--primary,#6c63ff);"></i>
             Run a <strong>Whole Semester</strong> forecast based on all assessments combined.
         </p>
-        <form action="{{ route('instructor.forecasts.run', $subject) }}" method="POST">
-            @csrf
-            {{-- no quarter field = whole semester --}}
-            <button type="submit" class="btn btn-warning" onclick="return confirm('Run whole-semester forecast for all students?')">
-                <i class="fas fa-bolt"></i> Run Semester Forecast
-            </button>
-        </form>
+        <div>
+            @if($mlServiceOnline)
+                <button type="button" class="btn btn-warning" onclick="runForecastWithModal('{{ route('instructor.forecasts.run', $subject) }}', {})">
+                    <i class="fas fa-bolt"></i> Run Semester Forecast
+                </button>
+            @else
+                <button type="button" class="btn btn-warning" disabled style="opacity:0.6;cursor:not-allowed;" title="Flask Machine Learning service is offline on port 8001">
+                    <i class="fas fa-ban"></i> Service Offline
+                </button>
+            @endif
+        </div>
     </div>
     @if($wholeForecasts->isEmpty())
         <div class="card empty-state">
@@ -127,13 +138,17 @@
         <p><i class="fas fa-calendar-check" style="margin-right:6px;color:var(--primary,#6c63ff);"></i>
             Run a <strong>{{ $label }}</strong> forecast based on {{ $label }} assessments only.
         </p>
-        <form action="{{ route('instructor.forecasts.run', $subject) }}" method="POST">
-            @csrf
-            <input type="hidden" name="quarter" value="{{ $q }}">
-            <button type="submit" class="btn btn-primary" onclick="return confirm('Run {{ $label }} forecast for all students?')">
-                <i class="fas fa-bolt"></i> Run Q{{ $q }} Forecast
-            </button>
-        </form>
+        <div>
+            @if($mlServiceOnline)
+                <button type="button" class="btn btn-primary" onclick="runForecastWithModal('{{ route('instructor.forecasts.run', $subject) }}', { quarter: {{ $q }} })">
+                    <i class="fas fa-bolt"></i> Run Q{{ $q }} Forecast
+                </button>
+            @else
+                <button type="button" class="btn btn-primary" disabled style="opacity:0.6;cursor:not-allowed;" title="Flask Machine Learning service is offline on port 8001">
+                    <i class="fas fa-ban"></i> Service Offline
+                </button>
+            @endif
+        </div>
     </div>
     @if(($quarterForecasts[$q] ?? collect())->isEmpty())
         <div class="card empty-state">

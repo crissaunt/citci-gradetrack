@@ -96,7 +96,7 @@ class DashboardController extends Controller
     {
         $student = Auth::user();
 
-        $forecasts = Forecast::with(['subject'])
+        $forecasts = Forecast::with(['subject.instructor'])
             ->where('student_id', $student->id)
             ->latest()
             ->get()

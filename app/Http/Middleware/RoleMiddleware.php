@@ -22,7 +22,22 @@ class RoleMiddleware
 
         $user = auth()->user();
 
-        if (!in_array($user->role, $roles)) {
+        // Expand any comma-separated roles passed in middleware arguments
+        $allowedRoles = [];
+        foreach ($roles as $role) {
+            foreach (explode(',', $role) as $r) {
+                $trimmed = trim($r);
+                $allowedRoles[] = $trimmed;
+                if ($trimmed === 'admin') {
+                    $allowedRoles[] = 'system_admin';
+                }
+                if ($trimmed === 'system_admin') {
+                    $allowedRoles[] = 'admin';
+                }
+            }
+        }
+
+        if (!in_array($user->role, $allowedRoles, true)) {
             abort(403, 'Unauthorized. You do not have access to this resource.');
         }
 

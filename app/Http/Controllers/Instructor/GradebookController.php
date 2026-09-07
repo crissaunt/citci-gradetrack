@@ -165,8 +165,9 @@ class GradebookController extends Controller
                 ->keyBy('student_id');
         }
 
+        $mlServiceOnline = app(\App\Services\ForecastService::class)->checkHealth();
         return view('instructor.gradebook', compact(
-            'subject', 'categories', 'enrollments', 'grades', 'summaries', 'selectedQuarter'
+            'subject', 'categories', 'enrollments', 'grades', 'summaries', 'selectedQuarter', 'mlServiceOnline'
         ));
     }
 

@@ -382,19 +382,26 @@
                     <div class="quick-action-desc">Review all academic risk predictions</div>
                 </div>
             </a>
-            <form action="{{ route('admin.forecasts.run-batch') }}" method="POST" style="margin:0;">
-                @csrf
-                <button type="submit"
-                        onclick="return confirm('Run batch forecasting for all students? This may take a moment.')"
-                        class="quick-action-card"
-                        style="width:100%;border:none;cursor:pointer;text-align:left;background:var(--bg-card);">
-                    <div class="quick-action-icon amber"><i class="fas fa-brain"></i></div>
-                    <div>
-                        <div class="quick-action-label">Run Batch Forecast</div>
-                        <div class="quick-action-desc">Update all student risk predictions</div>
-                    </div>
-                </button>
-            </form>
+            @if($mlServiceOnline)
+            <button type="button"
+                    onclick="runForecastWithModal('{{ route('admin.forecasts.run-batch') }}', {})"
+                    class="quick-action-card"
+                    style="width:100%;border:1px solid var(--border);cursor:pointer;text-align:left;background:var(--bg-card);font-family:inherit;">
+                <div class="quick-action-icon amber"><i class="fas fa-brain"></i></div>
+                <div>
+                    <div class="quick-action-label">Run Batch Forecast</div>
+                    <div class="quick-action-desc">Update all student risk predictions</div>
+                </div>
+            </button>
+            @else
+            <div class="quick-action-card" style="opacity:0.6;cursor:not-allowed;" title="Flask Machine Learning service is offline (port 8001).">
+                <div class="quick-action-icon" style="background:rgba(220,38,38,0.1);color:var(--danger);"><i class="fas fa-ban"></i></div>
+                <div>
+                    <div class="quick-action-label" style="color:var(--text-muted);">Batch Forecast (Offline)</div>
+                    <div class="quick-action-desc">Start python app.py on port 8001</div>
+                </div>
+            </div>
+            @endif
         </div>
     </div>
 </div>

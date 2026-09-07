@@ -13,7 +13,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'email', 'password', 'role',
         'student_id', 'employee_id', 'phone',
-        'department_id', 'avatar', 'is_active',
+        'college_id', 'department_id', 'avatar', 'is_active',
         'year_level',
     ];
 
@@ -31,9 +31,24 @@ class User extends Authenticatable
     }
 
     // ── Role Helpers ──────────────────────────────────────────────
+    public function isSystemAdmin(): bool
+    {
+        return $this->role === 'system_admin' || $this->role === 'admin';
+    }
+
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->isSystemAdmin();
+    }
+
+    public function isDean(): bool
+    {
+        return $this->role === 'dean';
+    }
+
+    public function isDepartmentHead(): bool
+    {
+        return $this->role === 'department_head';
     }
 
     public function isInstructor(): bool
@@ -46,7 +61,40 @@ class User extends Authenticatable
         return $this->role === 'student';
     }
 
+    public function getRoleDisplayNameAttribute(): string
+    {
+        return match ($this->role) {
+            'system_admin', 'admin' => 'System Administrator',
+            'dean' => 'Dean' . ($this->college ? ' (' . $this->college->code . ')' : ''),
+            'department_head' => 'Department Head' . ($this->department ? ' (' . $this->department->code . ')' : ''),
+            'instructor' => 'Instructor',
+            'student' => 'Student',
+            default => ucfirst(str_replace('_', ' ', $this->role)),
+        };
+    }
+
+    /**
+     * Check if user has permission to access/manage a department.
+     */
+    public function canAccessDepartment(?int $departmentId): bool
+    {
+        if (!$departmentId) return false;
+        if ($this->isSystemAdmin()) return true;
+        if ($this->isDean()) {
+            return $this->college && $this->college->departments()->where('id', $departmentId)->exists();
+        }
+        if ($this->isDepartmentHead()) {
+            return $this->department_id === $departmentId;
+        }
+        return false;
+    }
+
     // ── Relationships ─────────────────────────────────────────────
+    public function college()
+    {
+        return $this->belongsTo(College::class);
+    }
+
     public function department()
     {
         return $this->belongsTo(Department::class);
@@ -113,9 +161,24 @@ class User extends Authenticatable
         return $query->where('role', 'instructor');
     }
 
+    public function scopeDepartmentHeads($query)
+    {
+        return $query->where('role', 'department_head');
+    }
+
+    public function scopeDeans($query)
+    {
+        return $query->where('role', 'dean');
+    }
+
+    public function scopeSystemAdmins($query)
+    {
+        return $query->whereIn('role', ['system_admin', 'admin']);
+    }
+
     public function scopeAdmins($query)
     {
-        return $query->where('role', 'admin');
+        return $this->scopeSystemAdmins($query);
     }
 
     public function scopeActive($query)

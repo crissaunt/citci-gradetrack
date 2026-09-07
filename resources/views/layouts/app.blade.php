@@ -740,6 +740,131 @@
             0%,100% { opacity: 1; transform: scale(1); }
             50%      { opacity: 0.5; transform: scale(1.3); }
         }
+
+        /* ── Skeleton Loading ────────────────────────────────────── */
+        @keyframes skeletonShimmer {
+            0%   { background-position: -600px 0; }
+            100% { background-position:  600px 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 600px 100%;
+            animation: skeletonShimmer 1.4s ease-in-out infinite;
+            border-radius: 6px;
+        }
+        .skeleton-text    { height: 14px; border-radius: 4px; }
+        .skeleton-title   { height: 20px; border-radius: 4px; }
+        .skeleton-heading { height: 28px; border-radius: 6px; }
+        .skeleton-circle  { border-radius: 50% !important; }
+        .skeleton-btn     { height: 38px; width: 120px; border-radius: 8px; }
+        .skeleton-badge   { height: 24px; width: 72px; border-radius: 20px; }
+        .skeleton-avatar  { width: 36px; height: 36px; border-radius: 8px; }
+
+        /* Page transition overlay */
+        #page-skeleton-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.18s ease;
+        }
+        #page-skeleton-overlay.visible { opacity: 1; pointer-events: all; }
+        #page-skeleton-overlay.hiding  { opacity: 0; }
+
+        .pso-sidebar {
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: var(--sidebar-w);
+            background: var(--foreground);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .pso-sidebar .sk-logo {
+            height: 32px; width: 80px;
+            margin-bottom: 16px;
+        }
+        .pso-sidebar .sk-nav  { height: 36px; border-radius: 8px; opacity: 0.18; }
+        .pso-sidebar .sk-nav.wide  { width: 85%; }
+        .pso-sidebar .sk-nav.med   { width: 60%; }
+        .pso-sidebar .sk-nav.slim  { width: 45%; }
+        .pso-sidebar .sk-nav-label { height: 10px; width: 40%; border-radius: 4px; margin-top: 10px; opacity: 0.1; }
+
+        .pso-main {
+            position: absolute;
+            left: var(--sidebar-w);
+            right: 0; top: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .pso-topbar {
+            height: var(--header-h);
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 28px;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .pso-topbar .sk-title { height: 18px; width: 160px; }
+        .pso-topbar .sk-sub   { height: 13px; width: 90px;  margin-top: 0; }
+        .pso-content {
+            flex: 1;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow: hidden;
+        }
+        /* Stat card row */
+        .pso-stat-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        .pso-stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .pso-stat-card .sk-icon  { width: 48px; height: 48px; border-radius: 8px; flex-shrink: 0; }
+        .pso-stat-card .sk-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .pso-stat-card .sk-val   { height: 26px; width: 60%; border-radius: 5px; }
+        .pso-stat-card .sk-lbl   { height: 12px; width: 80%; border-radius: 4px; }
+        /* Table card */
+        .pso-table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            flex: 1;
+        }
+        .pso-table-head {
+            background: var(--muted);
+            padding: 12px 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .pso-table-head .sk-th { height: 11px; border-radius: 4px; opacity: 0.6; }
+        .pso-table-row {
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .pso-table-row .sk-td { height: 13px; border-radius: 4px; }
+        .pso-table-row .sk-avatar { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; }
     </style>
     @stack('styles')
 </head>
@@ -757,8 +882,8 @@
 
     <nav class="sidebar-nav">
         @auth
-            @if(auth()->user()->isAdmin())
-                <div class="nav-section-label">Admin Panel</div>
+            @if(auth()->user()->isSystemAdmin())
+                <div class="nav-section-label">System Administrator</div>
                 <a href="{{ route('admin.dashboard') }}" class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
                     <i class="fas fa-chart-pie"></i> Dashboard
                 </a>
@@ -769,7 +894,53 @@
                     <i class="fas fa-book-open"></i> Subjects
                 </a>
                 <a href="{{ route('admin.forecasts.index') }}" class="nav-link {{ request()->routeIs('admin.forecasts.*') ? 'active' : '' }}">
-                    <i class="fas fa-brain"></i> Forecasting
+                    <i class="fas fa-brain"></i> System Forecasting
+                </a>
+
+            @elseif(auth()->user()->isDean())
+                <div class="nav-section-label">{{ auth()->user()->college ? auth()->user()->college->code . ' Dean Portal' : 'Dean Portal' }}</div>
+                <a href="{{ route('dean.dashboard') }}" class="nav-link {{ request()->routeIs('dean.dashboard') ? 'active' : '' }}">
+                    <i class="fas fa-chart-pie"></i> College Dashboard
+                </a>
+                <a href="{{ route('dean.faculty') }}" class="nav-link {{ request()->routeIs('dean.faculty') ? 'active' : '' }}">
+                    <i class="fas fa-chalkboard-teacher"></i> Faculty & Loads
+                </a>
+                <a href="{{ route('dean.subjects') }}" class="nav-link {{ request()->routeIs('dean.subjects') ? 'active' : '' }}">
+                    <i class="fas fa-book-open"></i> College Subjects
+                </a>
+                @php
+                    $college = auth()->user()->college;
+                    $deanPendingCount = $college
+                        ? \App\Models\Subject::whereIn('department_id', $college->departments()->pluck('id')->toArray())->pendingApproval()->count()
+                        : 0;
+                @endphp
+                <a href="{{ route('dean.approvals') }}" class="nav-link {{ request()->routeIs('dean.approvals') ? 'active' : '' }}" style="{{ $deanPendingCount > 0 ? 'position:relative;' : '' }}">
+                    <i class="fas fa-clipboard-check"></i> Subject Approvals
+                    @if($deanPendingCount > 0)
+                        <span class="badge" style="margin-left:auto;background:#f59e0b;color:white;font-size:10px;padding:2px 7px;border-radius:20px;">{{ $deanPendingCount }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('dean.students') }}" class="nav-link {{ request()->routeIs('dean.students') ? 'active' : '' }}">
+                    <i class="fas fa-user-graduate"></i> Enrolled Students
+                </a>
+                <a href="{{ route('dean.forecasts.index') }}" class="nav-link {{ request()->routeIs('dean.forecasts.*') ? 'active' : '' }}">
+                    <i class="fas fa-brain"></i> At-Risk Analytics
+                </a>
+
+
+            @elseif(auth()->user()->isDepartmentHead())
+                <div class="nav-section-label">{{ auth()->user()->department ? auth()->user()->department->code . ' Chair Portal' : 'Department Head' }}</div>
+                <a href="{{ route('dept-head.dashboard') }}" class="nav-link {{ request()->routeIs('dept-head.dashboard') ? 'active' : '' }}">
+                    <i class="fas fa-tachometer-alt"></i> Department Dashboard
+                </a>
+                <a href="{{ route('dept-head.subjects.index') }}" class="nav-link {{ request()->routeIs('dept-head.subjects.*') ? 'active' : '' }}">
+                    <i class="fas fa-book-open"></i> Manage Subjects
+                </a>
+                <a href="{{ route('dept-head.students') }}" class="nav-link {{ request()->routeIs('dept-head.students') ? 'active' : '' }}">
+                    <i class="fas fa-user-graduate"></i> Department Students
+                </a>
+                <a href="{{ route('dept-head.forecasts.index') }}" class="nav-link {{ request()->routeIs('dept-head.forecasts.*') ? 'active' : '' }}">
+                    <i class="fas fa-brain"></i> Department Forecasts
                 </a>
 
             @elseif(auth()->user()->isInstructor())
@@ -814,7 +985,7 @@
             <div class="sidebar-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
             <div class="sidebar-user-info">
                 <div class="sidebar-user-name">{{ auth()->user()->name }}</div>
-                <div class="sidebar-user-role">{{ auth()->user()->role }}</div>
+                <div class="sidebar-user-role">{{ auth()->user()->role_display_name }}</div>
             </div>
         </div>
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
@@ -874,14 +1045,139 @@
     </main>
 </div>
 
+<!-- Page Skeleton Overlay -->
+<div id="page-skeleton-overlay">
+    <!-- Sidebar skeleton -->
+    <div class="pso-sidebar">
+        <div class="skeleton sk-logo"></div>
+        <div class="skeleton sk-nav-label"></div>
+        <div class="skeleton sk-nav wide"></div>
+        <div class="skeleton sk-nav med"></div>
+        <div class="skeleton sk-nav wide"></div>
+        <div class="skeleton sk-nav-label"></div>
+        <div class="skeleton sk-nav slim"></div>
+        <div class="skeleton sk-nav wide"></div>
+        <div class="skeleton sk-nav med"></div>
+        <div class="skeleton sk-nav-label"></div>
+        <div class="skeleton sk-nav wide"></div>
+    </div>
+    <!-- Main skeleton -->
+    <div class="pso-main">
+        <div class="pso-topbar">
+            <div style="flex:1;display:flex;flex-direction:column;gap:7px;">
+                <div class="skeleton pso-topbar sk-title" style="height:18px;width:160px;"></div>
+                <div class="skeleton sk-sub" style="height:12px;width:90px;"></div>
+            </div>
+            <div class="skeleton" style="width:38px;height:38px;border-radius:8px;"></div>
+        </div>
+        <div class="pso-content">
+            <!-- Stat cards -->
+            <div class="pso-stat-row">
+                @for($i = 0; $i < 4; $i++)
+                <div class="pso-stat-card">
+                    <div class="skeleton sk-icon"></div>
+                    <div class="sk-lines">
+                        <div class="skeleton sk-val"></div>
+                        <div class="skeleton sk-lbl"></div>
+                    </div>
+                </div>
+                @endfor
+            </div>
+            <!-- Table card -->
+            <div class="pso-table-card">
+                <div class="pso-table-head">
+                    <div class="skeleton sk-th" style="width:120px;"></div>
+                    <div class="skeleton sk-th" style="width:80px;"></div>
+                    <div class="skeleton sk-th" style="width:100px;"></div>
+                    <div class="skeleton sk-th" style="width:80px;"></div>
+                    <div class="skeleton sk-th" style="width:60px;"></div>
+                </div>
+                @for($i = 0; $i < 7; $i++)
+                <div class="pso-table-row">
+                    <div class="skeleton sk-avatar"></div>
+                    <div class="skeleton sk-td" style="width:130px;"></div>
+                    <div class="skeleton sk-td" style="width:80px;"></div>
+                    <div class="skeleton sk-td" style="width:100px;"></div>
+                    <div class="skeleton sk-td" style="width:70px;"></div>
+                    <div class="skeleton sk-badge" style="width:72px;height:22px;border-radius:20px;"></div>
+                </div>
+                @endfor
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    // ── Page Skeleton Loading ──────────────────────────────────────────
+    const _pso = document.getElementById('page-skeleton-overlay');
+
+    function hidePageSkeleton() {
+        if (!_pso) return;
+        _pso.classList.add('hiding');
+        setTimeout(() => {
+            _pso.classList.remove('visible', 'hiding');
+        }, 220);
+    }
+    window.hidePageSkeleton = hidePageSkeleton;
+
+    // Show skeleton initially, hide once ready
+    if (_pso) {
+        if (document.readyState === 'complete') {
+            hidePageSkeleton();
+        } else {
+            _pso.classList.add('visible');
+            window.addEventListener('load', hidePageSkeleton);
+            document.addEventListener('DOMContentLoaded', () => {
+                setTimeout(hidePageSkeleton, 300);
+            });
+        }
+    }
+    window.addEventListener('pageshow', hidePageSkeleton);
+
+    // Show skeleton on internal page navigation click (excluding downloads/exports)
+    document.addEventListener('click', (e) => {
+        const anchor = e.target.closest('a[href]');
+        if (!anchor) return;
+        const href = anchor.getAttribute('href');
+        // Skip external, hash-only, javascript: links, downloads
+        if (!href || href.startsWith('#') || href.startsWith('javascript') || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+        if (href.includes('export') || href.includes('template') || href.includes('download')) return;
+        // Skip non-same-origin
+        try {
+            const url = new URL(href, window.location.origin);
+            if (url.origin !== window.location.origin) return;
+        } catch { return; }
+        if (_pso) {
+            _pso.classList.add('visible');
+            _pso.classList.remove('hiding');
+        }
+    });
+
+    // Only show on actual non-prevented, standard form submissions
+    document.addEventListener('submit', (e) => {
+        if (e.defaultPrevented) return;
+        const form = e.target;
+        if (form.dataset.noSkeleton !== undefined || form.target === '_blank') return;
+        // Delay slightly so preventDefault handlers can fire first if attached
+        setTimeout(() => {
+            if (e.defaultPrevented) return;
+            if (_pso) {
+                _pso.classList.add('visible');
+                _pso.classList.remove('hiding');
+            }
+        }, 10);
+    });
+
     // Mobile sidebar toggle
     const menuBtn = document.getElementById('menu-btn');
-    if (window.innerWidth <= 768) menuBtn.style.display = 'block';
-    window.addEventListener('resize', () => {
-        menuBtn.style.display = window.innerWidth <= 768 ? 'block' : 'none';
-    });
+    if (menuBtn) {
+        if (window.innerWidth <= 768) menuBtn.style.display = 'block';
+        window.addEventListener('resize', () => {
+            menuBtn.style.display = window.innerWidth <= 768 ? 'block' : 'none';
+        });
+    }
 </script>
+@include('partials.forecast_loading_modal')
 @stack('scripts')
 </body>
 </html>

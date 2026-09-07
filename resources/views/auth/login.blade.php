@@ -329,6 +329,16 @@
                 <span class="role-label">Administrator</span>
                 <span class="email-text">admin@citci.edu.ph</span>
             </button>
+            <button class="demo-btn" onclick="fillDemo('dean.cite@citci.edu.ph')" type="button">
+                <i class="fas fa-university" style="color:#9333ea;"></i>
+                <span class="role-label">Dean (CITE)</span>
+                <span class="email-text">dean.cite@citci.edu.ph</span>
+            </button>
+            <button class="demo-btn" onclick="fillDemo('head.it@citci.edu.ph')" type="button">
+                <i class="fas fa-user-tie" style="color:#d97706;"></i>
+                <span class="role-label">Dept Head (BSIT)</span>
+                <span class="email-text">head.it@citci.edu.ph</span>
+            </button>
             <button class="demo-btn" onclick="fillDemo('instructor1@citci.edu.ph')" type="button">
                 <i class="fas fa-chalkboard-teacher" style="color:#0891b2;"></i>
                 <span class="role-label">Instructor</span>

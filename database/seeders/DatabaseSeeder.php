@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
+            CollegeSeeder::class,
             DepartmentSeeder::class,
             SemesterSeeder::class,
             AcademicPeriodSeeder::class,
